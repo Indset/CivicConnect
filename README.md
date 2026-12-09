@@ -209,3 +209,7 @@ category and awareness seeders.
 - [ ] Cloudinary credentials configured
 - [ ] `RENDER_DEPLOY_HOOK_URL` added to GitHub Secrets
 - [ ] `.env.production` is NOT committed to git
+
+
+
+Live deployment setup with vercel
