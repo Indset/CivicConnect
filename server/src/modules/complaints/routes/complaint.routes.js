@@ -108,8 +108,7 @@ import { Router } from 'express';
  *   get:
  *     tags: [Complaints]
  *     summary: Get the paginated public complaint feed
- *     security:
- *       - bearerAuth: []
+ *     security: []
  *     parameters:
  *       - in: query
  *         name: category
@@ -209,7 +208,10 @@ import { Router } from 'express';
  *       '200':
  *         description: Complaint deleted successfully
  */
-import { authenticate } from '../../auth/middleware/auth.middleware.js';
+import {
+  authenticate,
+  optionalAuthenticate,
+} from '../../auth/middleware/auth.middleware.js';
 import { asyncHandler } from '../../../utils/asyncHandler.js';
 import {
   create,
@@ -235,15 +237,16 @@ import { createComplaintSchema, updateComplaintSchema } from '../../../validator
 import { uploadComplaintImagesWithValidation } from '../../uploads/middleware/upload.middleware.js';
 
 const router = Router();
-router.use(authenticate);
 
+router.get('/public', optionalAuthenticate, validatePublicFeedQuery, asyncHandler(publicFeed));
+
+router.use(authenticate);
 router.post('/', uploadComplaintImagesWithValidation, parseMultipartLocation, validate(createComplaintSchema), asyncHandler(create));
 router.get('/', validateComplaintQuery, asyncHandler(list));
 router.get('/search', validateComplaintQuery, asyncHandler(search));
 router.get('/my', validateComplaintQuery, asyncHandler(mine));
 router.get('/latest', validateComplaintQuery, asyncHandler(latest));
 router.get('/map', asyncHandler(getMap));
-router.get('/public', validatePublicFeedQuery, asyncHandler(publicFeed));
 router.post('/:id/upvote', validateComplaintId, asyncHandler(toggleUpvote));
 router.get('/:id', validateComplaintId, asyncHandler(getOne));
 router.put('/:id', validateComplaintId, validate(updateComplaintSchema), asyncHandler(update));

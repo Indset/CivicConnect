@@ -10,8 +10,6 @@ import {
   ClipboardList,
   Clock3,
   FileText,
-  Eye,
-  EyeOff,
   House,
   LayoutDashboard,
   LogOut,
@@ -28,7 +26,6 @@ import { useAuth } from '@/contexts/AuthContext';
 import {
   adminApi,
   aiApi,
-  authApi,
   categoriesApi,
   complaintsApi,
   notificationsApi,
@@ -46,6 +43,8 @@ import { Input, Select, Textarea } from '@/components/ui/Field';
 import { useToast } from '@/components/ui/Toast';
 import QuoteCard from '@/components/ui/QuoteCard';
 import { getDailyCivicQuoteIndex } from '@/data/civicQuotes';
+import AuthForm from '@/components/auth/AuthForm';
+import usePendingComplaint from '@/hooks/usePendingComplaint';
 
 const AdminAnalyticsDashboard = lazy(() => import('@/pages/AdminAnalyticsDashboard'));
 const AwarenessPage = lazy(() => import('@/pages/Awareness'));
@@ -175,69 +174,24 @@ function renderQuickLinkIcon(name) {
   return <ShieldCheck {...iconProps} />;
 }
 
-function PasswordField({ label, visible, onToggle, ...inputProps }) {
-  return (
-    <div className="relative">
-      <Input
-        {...inputProps}
-        className="pr-20"
-        label={label}
-        type={visible ? 'text' : 'password'}
-      />
-      <button
-        aria-label={visible ? 'Hide password' : 'Show password'}
-        className="absolute right-3 top-[2.35rem] inline-flex min-h-9 items-center gap-1.5 rounded-lg px-2 text-xs font-bold text-civic-700 hover:bg-civic-50"
-        onClick={onToggle}
-        type="button"
-      >
-        {visible ? <EyeOff aria-hidden="true" size={15} /> : <Eye aria-hidden="true" size={15} />}
-        {visible ? 'Hide' : 'Show'}
-      </button>
-    </div>
-  );
-}
-
 function AuthScreen({ mode }) {
   const navigate = useNavigate();
   const { token } = useParams();
-  const { login, register, user } = useAuth();
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [busy, setBusy] = useState(false);
-  const [passwordVisible, setPasswordVisible] = useState(false);
-  if (user) return <Navigate to={user.role === 'admin' ? '/admin' : '/dashboard'} replace />;
-  const submit = async (event) => {
-    event.preventDefault();
-    setError('');
-    setNotice('');
-    setBusy(true);
-    const values = Object.fromEntries(new FormData(event.currentTarget));
-    try {
-      if (mode === 'login') await login(values);
-      else if (mode === 'register') await register(values);
-      else if (mode === 'forgot-password') {
-        const result = await authApi.forgotPassword(values);
-        setNotice(result.message);
-      } else {
-        await authApi.resetPassword(token, values);
-      }
-      // After password reset the user is NOT logged in — send to login
-      if (mode === 'reset-password') navigate('/login');
-      else if (mode !== 'forgot-password') navigate('/dashboard');
-    } catch (err) {
-      setError(err.errors?.join(' ') || err.message);
-    } finally {
-      setBusy(false);
-    }
+  const { user, isAuthLoading } = useAuth();
+  if (isAuthLoading)
+    return (
+      <main className="grid min-h-screen place-items-center text-slate-600">
+        Loading CivicConnect…
+      </main>
+    );
+  if (user) return <Navigate to="/dashboard" replace />;
+  const handleSuccess = () => {
+    if (mode === 'reset-password') navigate('/login');
+    else if (mode !== 'forgot-password') navigate('/dashboard');
   };
-  const title =
-    mode === 'register'
-      ? 'Create your account'
-      : mode === 'forgot-password'
-        ? 'Reset your password'
-        : mode === 'reset-password'
-          ? 'Choose a new password'
-          : 'Welcome back';
+  const handleModeChange = (nextMode) => {
+    navigate(nextMode === 'register' ? '/register' : nextMode === 'forgot-password' ? '/forgot-password' : '/login');
+  };
   return (
     <main className="grid min-h-screen bg-slate-50 lg:grid-cols-[minmax(0,1fr)_minmax(26rem,0.82fr)]">
       <aside className="relative hidden min-h-full overflow-hidden bg-gradient-to-br from-civic-950 via-civic-800 to-civic-700 p-12 text-white lg:flex lg:flex-col lg:justify-between">
@@ -259,81 +213,26 @@ function AuthScreen({ mode }) {
         <QuoteCard className="relative max-w-xl text-civic-100/80" />
       </aside>
       <div className="grid min-h-screen place-items-center p-5 sm:p-8">
-      <form
-        onSubmit={submit}
-        className="w-full max-w-md space-y-5 rounded-3xl border border-slate-200/80 bg-white p-7 shadow-float sm:p-9"
-      >
-        <Link to="/" className="flex items-center gap-3 font-heading text-lg font-extrabold text-civic-800">
-          <span className="grid h-10 w-10 place-items-center rounded-xl bg-civic-50 text-civic-700">C</span>
-          CivicConnect
-        </Link>
-        <div>
-          <p className="text-xs font-bold uppercase tracking-[0.16em] text-civic-700">Your community, connected</p>
-          <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-900">{title}</h1>
-        </div>
-        {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-3 text-sm text-rose-800" role="alert">{error}</p>}
-        {notice && <p className="rounded-xl border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800" role="status">{notice}</p>}
-        {mode === 'register' && (
-          <>
-            <Input label="Full name" name="fullName" minLength="2" placeholder="Your name" autoComplete="name" required />
-            <Input label="Phone number" name="phone" type="tel" placeholder="Phone number" autoComplete="tel" required />
-          </>
-        )}
-        {mode !== 'reset-password' && <Input label="Email address" name="email" type="email" placeholder="you@example.com" autoComplete="email" required />}
-        {mode !== 'forgot-password' && (
-          <PasswordField
-            label={mode === 'reset-password' ? 'New password' : 'Password'}
-            name="password"
-            minLength="8"
-            placeholder="At least 8 characters"
-            autoComplete={mode === 'login' ? 'current-password' : 'new-password'}
-            visible={passwordVisible}
-            onToggle={() => setPasswordVisible((visible) => !visible)}
-            required
-          />
-        )}
-        {(mode === 'register' || mode === 'reset-password') && (
-          <PasswordField
-            label="Confirm password"
-            name="confirmPassword"
-            minLength="8"
-            placeholder="Repeat password"
-            autoComplete="new-password"
-            visible={passwordVisible}
-            onToggle={() => setPasswordVisible((visible) => !visible)}
-            required
-          />
-        )}
-        <Button className="w-full" loading={busy}>
-          {busy
-            ? 'Please wait…'
-            : mode === 'register'
-              ? 'Create account'
-              : mode === 'forgot-password'
-                ? 'Send reset link'
-                : mode === 'reset-password'
-                  ? 'Reset password'
-                  : 'Sign in'}
-        </Button>
-        {mode === 'login' && (
-          <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-slate-600">
-            <Link className="font-semibold text-civic-700 hover:text-civic-900" to="/forgot-password">
-              Forgot password?
-            </Link>{' '}
-            ·{' '}
-            <Link className="font-semibold text-civic-700 hover:text-civic-900" to="/register">
-              Create an account
+        <AuthForm
+          brand={
+            <Link to="/" className="flex items-center gap-3 font-heading text-lg font-extrabold text-civic-800">
+              <span className="grid h-10 w-10 place-items-center rounded-xl bg-civic-50 text-civic-700">C</span>
+              CivicConnect
             </Link>
-          </p>
-        )}
-      </form>
+          }
+          className="w-full max-w-md rounded-3xl border border-slate-200/80 bg-white p-7 shadow-float sm:p-9"
+          mode={mode}
+          onModeChange={handleModeChange}
+          onSuccess={handleSuccess}
+          token={token}
+        />
       </div>
     </main>
   );
 }
 
 function Shell({ children }) {
-  const { user, logout } = useAuth();
+  const { user, isAuthLoading, logout, openAuthModal } = useAuth();
   const navigate = useNavigate();
   const [signingOut, setSigningOut] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -345,13 +244,14 @@ function Shell({ children }) {
   const roleLabel = user?.role === 'admin' ? 'Admin' : 'Citizen';
   const navItems = [
     { to: '/dashboard', label: 'Dashboard', icon: 'dashboard' },
-    { to: '/complaints', label: 'Complaints', icon: 'complaints' },
+    ...(user ? [{ to: '/complaints', label: 'My complaints', icon: 'complaints' }] : []),
     { to: '/public-feed', label: 'Community', icon: 'community' },
     { to: '/complaints/map', label: 'Map', icon: 'map' },
     { to: '/awareness', label: 'Awareness', icon: 'awareness' },
     ...(user?.role === 'admin' ? [{ to: '/admin', label: 'Analytics', icon: 'analytics' }] : []),
   ];
   const refreshUnreadCount = useCallback(() => {
+    if (!user) return;
     notificationsApi
       .unreadCount()
       .then((response) => {
@@ -359,9 +259,14 @@ function Shell({ children }) {
         setNotificationError('');
       })
       .catch((error) => setNotificationError(error.message));
-  }, []);
+  }, [user]);
 
   useEffect(() => {
+    if (isAuthLoading || !user) {
+      setUnreadCount(0);
+      setNotificationError('');
+      return undefined;
+    }
     refreshUnreadCount();
     window.addEventListener(notificationUpdateEvent, refreshUnreadCount);
     window.addEventListener('focus', refreshUnreadCount);
@@ -371,7 +276,7 @@ function Shell({ children }) {
       window.removeEventListener('focus', refreshUnreadCount);
       window.clearInterval(intervalId);
     };
-  }, [refreshUnreadCount]);
+  }, [isAuthLoading, refreshUnreadCount, user]);
 
   useEffect(() => {
     if (!userMenuOpen) return undefined;
@@ -403,7 +308,7 @@ function Shell({ children }) {
     try {
       await logout();
     } finally {
-      navigate('/login');
+      navigate('/');
       setSigningOut(false);
       setUserMenuOpen(false);
       setMenuOpen(false);
@@ -414,7 +319,7 @@ function Shell({ children }) {
       <header className="sticky top-0 z-40 border-b border-slate-200/80 bg-white/90 shadow-[0_8px_24px_-24px_rgba(15,35,48,0.5)] backdrop-blur-xl">
         <nav className="mx-auto max-w-7xl" aria-label="Main navigation">
           <div className="flex min-h-[4.5rem] items-center gap-2 px-3 sm:gap-3 sm:px-6 lg:px-8">
-            <Link to="/dashboard" className="mr-auto flex min-w-0 shrink-0 items-center gap-2.5 font-heading text-base font-extrabold tracking-tight text-slate-900">
+            <Link to="/" className="mr-auto flex min-w-0 shrink-0 items-center gap-2.5 font-heading text-base font-extrabold tracking-tight text-slate-900">
               <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-civic-700 text-white shadow-sm">
                 <House aria-hidden="true" size={20} strokeWidth={2.5} />
               </span>
@@ -442,7 +347,7 @@ function Shell({ children }) {
               <span className="hidden 2xl:inline">Report issue</span>
               <span className="2xl:hidden">Report</span>
             </Link>
-            <NavLink
+            {user && <NavLink
               aria-label={`Notifications${unreadCount ? `, ${unreadCount} unread` : ''}`}
               className={({ isActive }) => `relative grid h-10 w-10 shrink-0 place-items-center rounded-xl transition ${isActive ? 'bg-civic-50 text-civic-800' : 'text-slate-600 hover:bg-slate-100'}`}
               to="/notifications"
@@ -453,37 +358,49 @@ function Shell({ children }) {
                   {unreadCount > 99 ? '99+' : unreadCount}
                 </span>
               )}
-            </NavLink>
-            <div className="relative hidden xl:block" ref={userMenuRef}>
-              <button
-                aria-expanded={userMenuOpen}
-                aria-haspopup="menu"
-                className="flex min-h-11 max-w-52 items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-civic-600"
-                onClick={() => setUserMenuOpen((open) => !open)}
-                type="button"
-              >
-                <Avatar name={displayName} size="sm" />
-                <span className="min-w-0">
-                  <span className="block truncate text-xs font-bold text-slate-800">{displayName}</span>
-                  <span className={`mt-0.5 inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-bold ${roleLabel === 'Admin' ? 'bg-accent-50 text-accent-700' : 'bg-civic-50 text-civic-700'}`}>{roleLabel}</span>
-                </span>
-                <ChevronDown aria-hidden="true" size={15} className={`shrink-0 text-slate-400 transition ${userMenuOpen ? 'rotate-180' : ''}`} />
-              </button>
-              {userMenuOpen && (
-                <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-float" role="menu">
-                  <div className="border-b border-slate-100 px-3 py-3">
-                    <p className="truncate text-sm font-bold text-slate-900">{displayName}</p>
-                    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${roleLabel === 'Admin' ? 'bg-accent-50 text-accent-700' : 'bg-civic-50 text-civic-700'}`}>{roleLabel}</span>
+            </NavLink>}
+            {user && (
+              <div className="relative hidden xl:block" ref={userMenuRef}>
+                <button
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                  className="flex min-h-11 max-w-52 items-center gap-2 rounded-xl px-2 py-1.5 text-left transition hover:bg-slate-50 focus-visible:outline focus-visible:outline-2 focus-visible:outline-civic-600"
+                  onClick={() => setUserMenuOpen((open) => !open)}
+                  type="button"
+                >
+                  <Avatar name={displayName} size="sm" />
+                  <span className="min-w-0">
+                    <span className="block truncate text-xs font-bold text-slate-800">{displayName}</span>
+                    <span className={`mt-0.5 inline-flex rounded-full px-1.5 py-0.5 text-[10px] font-bold ${roleLabel === 'Admin' ? 'bg-accent-50 text-accent-700' : 'bg-civic-50 text-civic-700'}`}>{roleLabel}</span>
+                  </span>
+                  <ChevronDown aria-hidden="true" size={15} className={`shrink-0 text-slate-400 transition ${userMenuOpen ? 'rotate-180' : ''}`} />
+                </button>
+                {userMenuOpen && (
+                  <div className="absolute right-0 top-full z-50 mt-2 w-64 rounded-2xl border border-slate-200 bg-white p-2 shadow-float" role="menu">
+                    <div className="border-b border-slate-100 px-3 py-3">
+                      <p className="truncate text-sm font-bold text-slate-900">{displayName}</p>
+                      <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${roleLabel === 'Admin' ? 'bg-accent-50 text-accent-700' : 'bg-civic-50 text-civic-700'}`}>{roleLabel}</span>
+                    </div>
+                    <Link className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-civic-50 hover:text-civic-800" onClick={() => setUserMenuOpen(false)} role="menuitem" to="/dashboard">
+                      <LayoutDashboard aria-hidden="true" size={17} /> Dashboard
+                    </Link>
+                    <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={signingOut} onClick={handleLogout} role="menuitem" type="button">
+                      <LogOut aria-hidden="true" size={17} /> {signingOut ? 'Logging out…' : 'Logout'}
+                    </button>
                   </div>
-                  <Link className="flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-semibold text-slate-700 hover:bg-civic-50 hover:text-civic-800" onClick={() => setUserMenuOpen(false)} role="menuitem" to="/dashboard">
-                    <LayoutDashboard aria-hidden="true" size={17} /> Dashboard
-                  </Link>
-                  <button className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-semibold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={signingOut} onClick={handleLogout} role="menuitem" type="button">
-                    <LogOut aria-hidden="true" size={17} /> {signingOut ? 'Signing out…' : 'Sign out'}
-                  </button>
-                </div>
-              )}
-            </div>
+                )}
+              </div>
+            )}
+            {!user && !isAuthLoading && (
+              <div className="hidden items-center gap-2 xl:flex">
+                <button className="rounded-xl px-3 py-2 text-sm font-bold text-slate-600 hover:bg-slate-50" onClick={() => openAuthModal()} type="button">
+                  Login
+                </button>
+                <button className="rounded-xl bg-civic-700 px-3 py-2 text-sm font-bold text-white hover:bg-civic-800" onClick={() => openAuthModal({ mode: 'register' })} type="button">
+                  Sign up
+                </button>
+              </div>
+            )}
             <button
               aria-expanded={menuOpen}
               aria-controls="mobile-navigation"
@@ -501,29 +418,35 @@ function Shell({ children }) {
             id="mobile-navigation"
           >
             <div className="mx-auto max-w-7xl px-3 py-3 sm:px-6 lg:px-8">
-              <div className="mb-3 flex items-center gap-3 rounded-2xl bg-civic-50/80 p-3">
-                <Avatar name={displayName} />
-                <div className="min-w-0">
-                  <p className="truncate text-sm font-bold text-slate-900">{displayName}</p>
-                  <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${roleLabel === 'Admin' ? 'bg-accent-100 text-accent-700' : 'bg-civic-100 text-civic-800'}`}>{roleLabel}</span>
+              {user && (
+                <div className="mb-3 flex items-center gap-3 rounded-2xl bg-civic-50/80 p-3">
+                  <Avatar name={displayName} />
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-slate-900">{displayName}</p>
+                    <span className={`mt-1 inline-flex rounded-full px-2 py-0.5 text-[10px] font-bold ${roleLabel === 'Admin' ? 'bg-accent-100 text-accent-700' : 'bg-civic-100 text-civic-800'}`}>{roleLabel}</span>
+                  </div>
                 </div>
-              </div>
+              )}
               <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
                 {navItems.map(({ to, label, icon }) => (
                   <NavLink key={to} end={to === '/dashboard'} onClick={() => setMenuOpen(false)} to={to} className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${isActive ? 'bg-civic-100 text-civic-900' : 'text-slate-600 hover:bg-slate-50'}`}>
                     {renderNavIcon(icon)} {label}
                   </NavLink>
                 ))}
-                <NavLink onClick={() => setMenuOpen(false)} to="/notifications" className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${isActive ? 'bg-civic-100 text-civic-900' : 'text-slate-600 hover:bg-slate-50'}`}>
+                {user && <NavLink onClick={() => setMenuOpen(false)} to="/notifications" className={({ isActive }) => `flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold transition ${isActive ? 'bg-civic-100 text-civic-900' : 'text-slate-600 hover:bg-slate-50'}`}>
                   <Bell aria-hidden="true" size={17} /> Notifications
                   {unreadCount > 0 && <span className="ml-auto inline-grid min-w-5 place-items-center rounded-full bg-accent-500 px-1 text-[10px] leading-5 text-white">{unreadCount > 99 ? '99+' : unreadCount}</span>}
-                </NavLink>
+                </NavLink>}
                 <NavLink onClick={() => setMenuOpen(false)} to="/complaints/new" className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-sm font-bold text-civic-700 hover:bg-civic-50">
                   <Plus aria-hidden="true" size={17} /> Report issue
                 </NavLink>
-                <button className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={signingOut} onClick={handleLogout} type="button">
-                  <LogOut aria-hidden="true" size={17} /> {signingOut ? 'Signing out…' : 'Sign out'}
-                </button>
+                {!user && !isAuthLoading && <div className="col-span-2 flex gap-2 sm:col-span-3">
+                  <button className="flex min-h-11 flex-1 items-center justify-center rounded-xl border border-slate-200 px-3 py-2.5 text-sm font-bold text-slate-700" onClick={() => { setMenuOpen(false); openAuthModal(); }} type="button">Login</button>
+                  <button className="flex min-h-11 flex-1 items-center justify-center rounded-xl bg-civic-700 px-3 py-2.5 text-sm font-bold text-white" onClick={() => { setMenuOpen(false); openAuthModal({ mode: 'register' }); }} type="button">Sign up</button>
+                </div>}
+                {user && <button className="flex min-h-11 items-center gap-2 rounded-xl px-3 py-2.5 text-left text-sm font-bold text-rose-700 hover:bg-rose-50 disabled:opacity-50" disabled={signingOut} onClick={handleLogout} type="button">
+                  <LogOut aria-hidden="true" size={17} /> {signingOut ? 'Logging out…' : 'Logout'}
+                </button>}
               </div>
             </div>
           </div>
@@ -538,7 +461,7 @@ function Shell({ children }) {
       <footer className="mt-8 border-t border-slate-200 bg-white/80">
         <div className="mx-auto grid max-w-7xl gap-8 px-4 py-9 sm:grid-cols-2 sm:px-6 lg:grid-cols-[1.4fr_0.8fr_1fr] lg:px-8">
           <div>
-            <Link to="/dashboard" className="inline-flex items-center gap-2 font-heading text-base font-extrabold text-slate-900">
+            <Link to="/" className="inline-flex items-center gap-2 font-heading text-base font-extrabold text-slate-900">
               <span className="grid h-8 w-8 place-items-center rounded-lg bg-civic-700 text-white"><House aria-hidden="true" size={16} /></span>
               Civic<span className="-ml-2 text-civic-700">Connect</span>
             </Link>
@@ -547,7 +470,7 @@ function Shell({ children }) {
           <div>
             <h2 className="text-sm font-extrabold text-slate-900">Quick links</h2>
             <ul className="mt-3 space-y-2 text-sm">
-              <li><Link className="text-slate-600 hover:text-civic-800" to="/dashboard">Dashboard</Link></li>
+              <li><Link className="text-slate-600 hover:text-civic-800" to="/">Home</Link></li>
               <li><Link className="text-slate-600 hover:text-civic-800" to="/public-feed">Community reports</Link></li>
               <li><Link className="text-slate-600 hover:text-civic-800" to="/awareness">Awareness</Link></li>
             </ul>
@@ -560,7 +483,7 @@ function Shell({ children }) {
 }
 
 function Dashboard({ mode }) {
-  const { user } = useAuth();
+  const { user, isAuthLoading, openAuthModal } = useAuth();
   const [reports, setReports] = useState([]);
   const [stats, setStats] = useState({ total: null, pending: null, inProgress: null, resolved: null });
   const [loading, setLoading] = useState(true);
@@ -599,8 +522,13 @@ function Dashboard({ mode }) {
 
   useEffect(() => {
     if (mode === 'admin') return undefined;
+    if (isAuthLoading) return undefined;
+    if (!user) {
+      setLoading(false);
+      return undefined;
+    }
     loadDashboard();
-  }, [loadDashboard, mode, reloadKey]);
+  }, [isAuthLoading, loadDashboard, mode, reloadKey, user]);
 
   useEffect(() => {
     if (user?.role !== 'admin') return undefined;
@@ -651,10 +579,10 @@ function Dashboard({ mode }) {
           <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.2em] text-civic-700">Your civic home</p>
-              <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Hello, {displayName}</h1>
+              <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Hello{isAuthLoading ? '' : `, ${displayName}`}</h1>
               <p className="mt-2 text-sm text-slate-600 sm:text-base">Your voice helps make our shared spaces better. Here’s your community activity.</p>
             </div>
-            <Link to="/complaints" className="text-sm font-bold text-civic-700 transition hover:text-civic-900">View all my reports <span aria-hidden="true">→</span></Link>
+            {user && <Link to="/complaints" className="text-sm font-bold text-civic-700 transition hover:text-civic-900">View all my reports <span aria-hidden="true">→</span></Link>}
           </header>
           <Card className="relative mb-6 overflow-hidden bg-civic-950 p-5 text-white shadow-float sm:p-7">
             <span aria-hidden="true" className="absolute -right-10 -top-14 h-48 w-48 rounded-full border border-white/10" />
@@ -666,7 +594,7 @@ function Dashboard({ mode }) {
               className="relative max-w-3xl text-white"
             />
           </Card>
-          <section aria-label="My report statistics" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
+          {user && <section aria-label="My report statistics" className="grid grid-cols-2 gap-3 sm:grid-cols-4 sm:gap-4">
             {[
               { key: 'total', label: 'My total reports', value: stats.total, tone: 'bg-civic-50 text-civic-700' },
               { key: 'pending', label: 'Pending', value: stats.pending, tone: 'bg-amber-50 text-amber-700' },
@@ -679,70 +607,82 @@ function Dashboard({ mode }) {
                 <p className="mt-1 font-heading text-2xl font-extrabold text-slate-950">{value ?? '—'}</p>
               </Card>
             ))}
-          </section>
-          {error && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">Could not load your reports: {error}</p>}
+          </section>}
+          {user && error && <p className="mt-5 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">Could not load your reports: {error}</p>}
           <div className="mt-6 grid items-start gap-5 lg:grid-cols-[minmax(0,1.08fr)_minmax(20rem,0.92fr)]">
             <ComplaintForm
               embedded
               onSuccess={handleReportCreated}
             />
-            <div className="space-y-5">
-              <Card className="p-5 sm:p-6">
-                <div className="flex items-start justify-between gap-3">
-                  <div>
-                    <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-civic-700">Follow the progress</p>
-                    <h2 className="mt-1 font-heading text-xl font-extrabold text-slate-950">My recent reports</h2>
+            {user ? (
+              <div className="space-y-5">
+                <Card className="p-5 sm:p-6">
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-civic-700">Follow the progress</p>
+                      <h2 className="mt-1 font-heading text-xl font-extrabold text-slate-950">My recent reports</h2>
+                    </div>
+                    <Link aria-label="View all my reports" className="shrink-0 text-xs font-bold text-civic-700 hover:text-civic-900" to="/complaints">View all →</Link>
                   </div>
-                  <Link aria-label="View all my reports" className="shrink-0 text-xs font-bold text-civic-700 hover:text-civic-900" to="/complaints">View all →</Link>
-                </div>
-                {loading ? (
-                  <div className="mt-5 space-y-3">{[0, 1, 2].map((item) => <Skeleton className="h-20 w-full" key={item} />)}</div>
-                ) : reports.length ? (
-                  <ul className="mt-4 divide-y divide-slate-100">
-                    {reports.map((item) => (
-                      <li className="flex gap-3 py-4 first:pt-0 last:pb-0" key={item._id}>
-                        {item.images?.[0]?.url ? (
-                          <img alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" loading="lazy" src={item.images[0].url} />
-                        ) : (
-                          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-civic-50 text-civic-700"><FileText aria-hidden="true" size={22} /></span>
-                        )}
-                        <div className="min-w-0 flex-1">
-                          <Link className="block truncate text-sm font-bold text-slate-900 transition hover:text-civic-700" to={`/complaints/${item._id}`}>{item.title}</Link>
-                          <p className="mt-1 truncate text-xs text-slate-500">{item.category?.name ?? 'Civic report'} · {new Date(item.createdAt).toLocaleDateString()}</p>
-                          <p className="mt-1 text-xs text-slate-500">{item.upvoteCount ?? item.upvotes?.length ?? 0} upvotes</p>
-                        </div>
-                        <Badge status={item.status} className="h-fit shrink-0" />
-                      </li>
-                    ))}
-                  </ul>
-                ) : !error ? (
-                  <EmptyState
-                    className="mt-5 px-4 py-8"
-                    icon={<House aria-hidden="true" size={22} />}
-                    title="No reports yet"
-                    description="Your first report can make your street better."
-                    action={<a className="text-sm font-bold text-civic-700 hover:text-civic-900" href="#quick-report">Raise a complaint ↓</a>}
-                  />
-                ) : null}
-              </Card>
-              {user?.role === 'admin' && (
-                <Card className="flex items-center justify-between gap-4 border-civic-200 bg-civic-50/70 p-4">
-                  <div>
-                    <p className="text-xs font-extrabold uppercase tracking-wide text-civic-800">Admin quick stats</p>
-                    {adminStats ? (
-                      <p className="mt-1 text-sm text-slate-700">
-                        {adminStats.totalComplaints} reports · {adminStats.pendingComplaints} pending · {adminStats.totalUsers} users
-                      </p>
-                    ) : (
-                      <p className="mt-1 text-sm text-slate-600">{adminStatsError || 'Loading citywide summary…'}</p>
-                    )}
-                  </div>
-                  <Link aria-label="Open admin analytics" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-civic-700 text-white hover:bg-civic-800" to="/admin">
-                    <ArrowUpRight aria-hidden="true" size={19} />
-                  </Link>
+                  {loading ? (
+                    <div className="mt-5 space-y-3">{[0, 1, 2].map((item) => <Skeleton className="h-20 w-full" key={item} />)}</div>
+                  ) : reports.length ? (
+                    <ul className="mt-4 divide-y divide-slate-100">
+                      {reports.map((item) => (
+                        <li className="flex gap-3 py-4 first:pt-0 last:pb-0" key={item._id}>
+                          {item.images?.[0]?.url ? (
+                            <img alt="" className="h-16 w-16 shrink-0 rounded-xl object-cover" loading="lazy" src={item.images[0].url} />
+                          ) : (
+                            <span className="grid h-16 w-16 shrink-0 place-items-center rounded-xl bg-civic-50 text-civic-700"><FileText aria-hidden="true" size={22} /></span>
+                          )}
+                          <div className="min-w-0 flex-1">
+                            <Link className="block truncate text-sm font-bold text-slate-900 transition hover:text-civic-700" to={`/complaints/${item._id}`}>{item.title}</Link>
+                            <p className="mt-1 truncate text-xs text-slate-500">{item.category?.name ?? 'Civic report'} · {new Date(item.createdAt).toLocaleDateString()}</p>
+                            <p className="mt-1 text-xs text-slate-500">{item.upvoteCount ?? item.upvotes?.length ?? 0} upvotes</p>
+                          </div>
+                          <Badge status={item.status} className="h-fit shrink-0" />
+                        </li>
+                      ))}
+                    </ul>
+                  ) : !error ? (
+                    <EmptyState
+                      className="mt-5 px-4 py-8"
+                      icon={<House aria-hidden="true" size={22} />}
+                      title="No reports yet"
+                      description="Your first report can make your street better."
+                      action={<a className="text-sm font-bold text-civic-700 hover:text-civic-900" href="#quick-report">Raise a complaint ↓</a>}
+                    />
+                  ) : null}
                 </Card>
-              )}
-            </div>
+                {user.role === 'admin' && (
+                  <Card className="flex items-center justify-between gap-4 border-civic-200 bg-civic-50/70 p-4">
+                    <div>
+                      <p className="text-xs font-extrabold uppercase tracking-wide text-civic-800">Admin quick stats</p>
+                      {adminStats ? (
+                        <p className="mt-1 text-sm text-slate-700">
+                          {adminStats.totalComplaints} reports · {adminStats.pendingComplaints} pending · {adminStats.totalUsers} users
+                        </p>
+                      ) : (
+                        <p className="mt-1 text-sm text-slate-600">{adminStatsError || 'Loading citywide summary…'}</p>
+                      )}
+                    </div>
+                    <Link aria-label="Open admin analytics" className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-civic-700 text-white hover:bg-civic-800" to="/admin">
+                      <ArrowUpRight aria-hidden="true" size={19} />
+                    </Link>
+                  </Card>
+                )}
+              </div>
+            ) : (
+              <Card className="p-5 sm:p-6">
+                <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-civic-700">Stay connected</p>
+                <h2 className="mt-1 font-heading text-xl font-extrabold text-slate-950">See what your community is reporting</h2>
+                <p className="mt-2 text-sm leading-6 text-slate-600">Browse public reports, explore awareness resources, or sign in to follow your own complaints.</p>
+                <div className="mt-4 flex flex-wrap gap-3">
+                  <Link className="rounded-xl bg-civic-700 px-4 py-2.5 text-sm font-bold text-white hover:bg-civic-800" to="/public-feed">Browse public feed</Link>
+                  <button className="rounded-xl border border-slate-200 px-4 py-2.5 text-sm font-bold text-slate-700 hover:bg-slate-50" onClick={() => openAuthModal()} type="button">Sign in</button>
+                </div>
+              </Card>
+            )}
           </div>
           <section className="mt-8">
             <h2 className="font-heading text-lg font-extrabold text-slate-950">Explore CivicConnect</h2>
@@ -767,12 +707,11 @@ function Dashboard({ mode }) {
 
 function ComplaintForm({ embedded = false, onSuccess }) {
   const showToast = useToast();
+  const formRef = useRef(null);
   const previewUrls = useRef(new Set());
   const [categories, setCategories] = useState([]);
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [categoriesError, setCategoriesError] = useState('');
-  const [error, setError] = useState('');
-  const [busy, setBusy] = useState(false);
   const [images, setImages] = useState([]);
   const [imageError, setImageError] = useState('');
   const [address, setAddress] = useState('');
@@ -786,6 +725,32 @@ function ComplaintForm({ embedded = false, onSuccess }) {
   const [categorySuggestion, setCategorySuggestion] = useState(null);
   const [suggestionLoading, setSuggestionLoading] = useState(false);
   const [suggestionError, setSuggestionError] = useState('');
+  const handleSubmissionSuccess = useCallback((complaint) => {
+    showToast('Your complaint has been submitted. Thank you for speaking up.', 'success');
+    formRef.current?.reset();
+    previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
+    previewUrls.current.clear();
+    setImages([]);
+    setImageError('');
+    setAddress('');
+    setCoordinates(null);
+    setAddressLookupLoading(false);
+    setAddressLookupError('');
+    setGeolocationError('');
+    setTitle('');
+    setDescription('');
+    setCategory('');
+    setCategorySuggestion(null);
+    setSuggestionError('');
+    onSuccess?.(complaint);
+  }, [onSuccess, showToast]);
+  const {
+    submit: submitPendingComplaint,
+    isSubmitting,
+    error,
+    canRetry,
+    isAuthLoading,
+  } = usePendingComplaint(handleSubmissionSuccess);
 
   useEffect(() => {
     const trimmedTitle = title.trim();
@@ -932,44 +897,26 @@ function ComplaintForm({ embedded = false, onSuccess }) {
     );
   };
 
-  const submit = async (event) => {
+  const buildPayload = (form) => {
+    const payload = new FormData(form);
+    payload.set(
+      'location',
+      JSON.stringify({
+        address: address.trim(),
+        ...(coordinates ? { coordinates } : {}),
+      }),
+    );
+    images.forEach(({ file }) => payload.append('images', file));
+    return payload;
+  };
+
+  const submit = (event) => {
     event.preventDefault();
-    setError('');
-    setBusy(true);
-    const form = event.currentTarget;
-    try {
-      const payload = new FormData(form);
-      payload.set(
-        'location',
-        JSON.stringify({
-          address: address.trim(),
-          ...(coordinates ? { coordinates } : {}),
-        }),
-      );
-      images.forEach(({ file }) => payload.append('images', file));
-      const response = await complaintsApi.create(payload);
-      form.reset();
-      previewUrls.current.forEach((url) => URL.revokeObjectURL(url));
-      previewUrls.current.clear();
-      setImages([]);
-      setImageError('');
-      setAddress('');
-      setCoordinates(null);
-      setAddressLookupLoading(false);
-      setAddressLookupError('');
-      setGeolocationError('');
-      setTitle('');
-      setDescription('');
-      setCategory('');
-      setCategorySuggestion(null);
-      setSuggestionError('');
-      showToast('Your complaint has been submitted. Thank you for speaking up.', 'success');
-      onSuccess?.(response.data.complaint);
-    } catch (err) {
-      setError(err.errors?.join(' ') || err.message);
-    } finally {
-      setBusy(false);
-    }
+    submitPendingComplaint(buildPayload(event.currentTarget));
+  };
+
+  const retrySubmission = () => {
+    if (formRef.current) submitPendingComplaint(buildPayload(formRef.current));
   };
 
   const categorySelect = categoriesError ? (
@@ -1003,7 +950,8 @@ function ComplaintForm({ embedded = false, onSuccess }) {
           <h1 className="mt-2 font-heading text-3xl font-extrabold tracking-tight text-slate-950 sm:text-4xl">Report a civic issue</h1>
           <p className="mt-2 max-w-2xl text-sm leading-6 text-slate-600">Tell us what needs attention. Add a location or photo to help your community team act with context.</p>
         </div>}
-        <Card as="form" onSubmit={submit} className="space-y-6 p-5 sm:p-8">
+        <Card>
+          <form className="space-y-6 p-5 sm:p-8" onSubmit={submit} ref={formRef}>
           {embedded && (
             <div>
               <p className="text-xs font-extrabold uppercase tracking-[0.16em] text-civic-700">Take the first step</p>
@@ -1011,7 +959,16 @@ function ComplaintForm({ embedded = false, onSuccess }) {
               <p className="mt-1 text-sm leading-5 text-slate-600">Report a local issue with the details your community needs to take action.</p>
             </div>
           )}
-          {error && <p className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">{error}</p>}
+          {error && (
+            <div className="space-y-3">
+              <p className="rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">{error}</p>
+              {canRetry && (
+                <Button disabled={isSubmitting || isAuthLoading} onClick={retrySubmission} type="button" variant="secondary">
+                  Retry submission
+                </Button>
+              )}
+            </div>
+          )}
           <Input
             label="Issue title"
             name="title"
@@ -1155,11 +1112,12 @@ function ComplaintForm({ embedded = false, onSuccess }) {
           </section>
           <Button
             className="w-full sm:w-auto"
-            disabled={busy || categoriesLoading || !!categoriesError || categories.length === 0}
-            loading={busy}
+            disabled={isAuthLoading || categoriesLoading || !!categoriesError || categories.length === 0}
+            loading={isSubmitting}
           >
-            {busy ? 'Submitting…' : 'Submit complaint'}
+            {isSubmitting ? 'Submitting…' : 'Submit complaint'}
           </Button>
+          </form>
         </Card>
       </div>
   );
@@ -1643,6 +1601,7 @@ function ComplaintsMapView() {
 }
 
 function Notifications() {
+  const { user, isAuthLoading } = useAuth();
   const [items, setItems] = useState(null);
   const [error, setError] = useState('');
   const showToast = useToast();
@@ -1658,8 +1617,14 @@ function Notifications() {
   }, []);
 
   useEffect(() => {
+    if (isAuthLoading) return;
+    if (!user) {
+      setItems([]);
+      setError('');
+      return;
+    }
     load();
-  }, [load]);
+  }, [isAuthLoading, load, user]);
 
   const markRead = async (id) => {
     try {
@@ -1705,14 +1670,21 @@ function Notifications() {
         <Button
           variant="secondary"
           type="button"
-          disabled={!items?.some((item) => !item.isRead)}
+          disabled={!user || !items?.some((item) => !item.isRead)}
           onClick={markAllRead}
         >
           Mark all as read
         </Button>
       </div>
-      {error && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">{error}</p>}
-      {!items ? (
+      {!isAuthLoading && !user ? (
+        <Card className="mt-5 p-6">
+          <p className="text-sm text-slate-600">Sign in to view your notifications.</p>
+          <Link className="mt-3 inline-block font-bold text-civic-700 hover:text-civic-900" to="/login">Sign in →</Link>
+        </Card>
+      ) : (
+        <>
+          {error && <p className="mt-4 rounded-xl border border-rose-200 bg-rose-50 p-4 text-sm text-rose-800" role="alert">{error}</p>}
+          {!items ? (
         <div aria-label="Loading notifications" className="mt-5 space-y-3">
           {[0, 1, 2].map((item) => <Skeleton className="h-24 w-full" key={item} />)}
         </div>
@@ -1753,6 +1725,8 @@ function Notifications() {
             </li>
           )}
         </ul>
+      )}
+        </>
       )}
     </Shell>
   );

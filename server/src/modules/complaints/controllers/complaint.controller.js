@@ -50,7 +50,7 @@ export const getMap = async (req, res) => {
 };
 
 export const publicFeed = async (req, res) => {
-  const result = await listPublicComplaints(req.validatedQuery, req.user.id);
+  const result = await listPublicComplaints(req.validatedQuery, req.user?.id);
   return res.status(200).json(new ApiResponse(200, result, 'Public complaints retrieved successfully'));
 };
 

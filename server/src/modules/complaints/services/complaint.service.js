@@ -74,7 +74,7 @@ export const listMapComplaints = async () => {
 };
 
 export const toggleComplaintUpvote = async (id, userId) => {
-  const userObjectId = new mongoose.Types.ObjectId(userId);
+  const userObjectId = userId ? new mongoose.Types.ObjectId(userId) : null;
   const currentUpvotes = { $ifNull: ['$upvotes', []] };
   const alreadyUpvoted = { $in: [userObjectId, currentUpvotes] };
   const currentCount = { $size: currentUpvotes };
@@ -172,7 +172,7 @@ export const listPublicComplaints = async (options, userId) => {
       return {
         ...publicComplaint,
         upvoteCount: complaint.upvoteCount ?? upvotes.length,
-        hasUpvoted: upvotes.some((upvote) => upvote.equals(userObjectId)),
+        hasUpvoted: userObjectId ? upvotes.some((upvote) => upvote.equals(userObjectId)) : false,
       };
     }),
     pagination: {

@@ -142,6 +142,10 @@ describe("Awareness API", () => {
     expect(created.status).toBe(201);
     const id = created.body.data.drive._id;
 
+    const publicList = await requestApp.get("/api/v1/awareness/drives");
+    expect(publicList.status).toBe(200);
+    expect(publicList.body.data.drives).toHaveLength(1);
+
     const publicDetails = await requestApp.get(
       `/api/v1/awareness/drives/${id}`,
     );

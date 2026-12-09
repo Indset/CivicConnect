@@ -3,6 +3,7 @@ import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Home, RotateCw } from 'lucide-react';
 import App from '@/App';
 import { useAuth } from '@/contexts/AuthContext';
+import AuthModal from '@/components/auth/AuthModal';
 
 function NotFoundPage() {
   return (
@@ -74,8 +75,8 @@ class AppErrorBoundary extends Component {
 }
 
 function ProtectedRoute({ children, adminOnly = false }) {
-  const { user, loading, authError, refreshUser } = useAuth();
-  if (loading)
+  const { user, isAuthLoading, authError, refreshUser } = useAuth();
+  if (isAuthLoading)
     return (
       <main className="grid min-h-screen place-items-center text-slate-600">
         Loading CivicConnect…
@@ -100,19 +101,16 @@ function ProtectedRoute({ children, adminOnly = false }) {
 export default function AppRouter() {
   return (
     <AppErrorBoundary>
-      <Routes>
+      <>
+        <Routes>
         <Route path="/login" element={<App mode="login" />} />
         <Route path="/register" element={<App mode="register" />} />
         <Route path="/forgot-password" element={<App mode="forgot-password" />} />
         <Route path="/reset-password/:token" element={<App mode="reset-password" />} />
-        <Route path="/" element={<App />} />
+        <Route path="/" element={<App mode="dashboard" />} />
         <Route
           path="/dashboard"
-          element={
-            <ProtectedRoute>
-              <App mode="dashboard" />
-            </ProtectedRoute>
-          }
+          element={<App mode="dashboard" />}
         />
         <Route
           path="/complaints"
@@ -122,37 +120,12 @@ export default function AppRouter() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/public-feed"
-          element={
-            <ProtectedRoute>
-              <App mode="public-feed" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/complaints/new"
-          element={
-            <ProtectedRoute>
-              <App mode="new-complaint" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/complaints/map"
-          element={
-            <ProtectedRoute>
-              <App mode="complaints-map" />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/public-feed" element={<App mode="public-feed" />} />
+        <Route path="/complaints/new" element={<App mode="new-complaint" />} />
+        <Route path="/complaints/map" element={<App mode="complaints-map" />} />
         <Route
           path="/complaints/:id"
-          element={
-            <ProtectedRoute>
-              <App mode="complaint-details" />
-            </ProtectedRoute>
-          }
+          element={<App mode="complaint-details" />}
         />
         <Route
           path="/profile"
@@ -162,22 +135,8 @@ export default function AppRouter() {
             </ProtectedRoute>
           }
         />
-        <Route
-          path="/notifications"
-          element={
-            <ProtectedRoute>
-              <App mode="notifications" />
-            </ProtectedRoute>
-          }
-        />
-        <Route
-          path="/awareness"
-          element={
-            <ProtectedRoute>
-              <App mode="awareness" />
-            </ProtectedRoute>
-          }
-        />
+        <Route path="/notifications" element={<App mode="notifications" />} />
+        <Route path="/awareness" element={<App mode="awareness" />} />
         <Route
           path="/admin/*"
           element={
@@ -187,7 +146,9 @@ export default function AppRouter() {
           }
         />
         <Route path="*" element={<NotFoundPage />} />
-      </Routes>
+        </Routes>
+        <AuthModal />
+      </>
     </AppErrorBoundary>
   );
 }

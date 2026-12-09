@@ -1,7 +1,9 @@
 import { Router } from "express";
-import { authenticate } from "../../auth/middleware/auth.middleware.js";
+import {
+  authenticate,
+  optionalAuthenticate,
+} from "../../auth/middleware/auth.middleware.js";
 import { adminOnly } from "../../admin/middleware/admin.middleware.js";
-import { optionalAuthenticate } from "../middleware/optional-auth.middleware.js";
 import { asyncHandler } from "../../../utils/asyncHandler.js";
 import { validate } from "../../../middlewares/validation/validation.middleware.js";
 import {

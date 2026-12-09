@@ -48,6 +48,25 @@ describe('Complaint CRUD API', () => {
     });
   });
 
+  it('returns a JSON 401 and does not create complaints for unauthenticated requests', async () => {
+    const response = await requestApp.post('/api/v1/complaints').send({
+      category: category.id,
+      title: 'Broken streetlight',
+      description: 'The streetlight near the park is broken and needs replacement.',
+      location: 'Main Road',
+      priority: 'high',
+    });
+
+    expect(response.status).toBe(401);
+    expect(response.headers['content-type']).toMatch(/application\/json/);
+    expect(response.body).toMatchObject({
+      success: false,
+      statusCode: 401,
+      message: 'Authentication required',
+    });
+    expect(await Complaint.countDocuments()).toBe(0);
+  });
+
   it('creates a complaint', async () => {
     const response = await requestApp.post('/api/v1/complaints').set('Authorization', `Bearer ${token}`).send({
       category: category.id,
@@ -58,6 +77,11 @@ describe('Complaint CRUD API', () => {
     });
 
     expect(response.status).toBe(201);
+    expect(response.body).toMatchObject({
+      success: true,
+      statusCode: 201,
+      message: 'Complaint created successfully',
+    });
     expect(response.body.data.complaint.title).toBe('Broken streetlight');
     expect(response.body.data.complaint.statusHistory).toHaveLength(1);
     expect(response.body.data.complaint.statusHistory[0]).toMatchObject({
@@ -199,6 +223,10 @@ describe('Complaint CRUD API', () => {
       location: 'Bus Stop Road',
       status: 'submitted',
     });
+
+    const guestResponse = await requestApp.get('/api/v1/complaints/public?limit=1');
+    expect(guestResponse.status).toBe(200);
+    expect(guestResponse.body.data.complaints[0].hasUpvoted).toBe(false);
 
     const response = await requestApp
       .get(
