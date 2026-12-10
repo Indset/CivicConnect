@@ -126,11 +126,10 @@ Complaint photos are stored in Cloudinary using the `CLOUDINARY_*` variables bel
 | `TRUST_PROXY` | `true` on Render |
 | `REQUEST_BODY_LIMIT` | Maximum request body size (default `1mb`) |
 | `SHUTDOWN_TIMEOUT_MS` | Graceful shutdown timeout (default `10000`) |
-| `VITE_API_URL` | Client build-time API base URL, e.g. `https://api.example.com/api/v1` |
+| `VITE_API_URL` | Client build-time API base URL. Use `/api/v1` on Vercel so requests use the configured rewrite; use `http://localhost:5000/api/v1` locally |
 
 `SMTP_PASSWORD` and `EMAIL_FROM` remain supported as backward-compatible SMTP
-aliases. The client also accepts the legacy `VITE_API_BASE_URL`; `VITE_API_URL`
-takes precedence. `VITE_API_URL` is a frontend build-time setting, not a server
+aliases. `VITE_API_URL` is a frontend build-time setting, not a server
 environment variable.
 
 > Never commit `.env` or `.env.production` — they are in `.gitignore`.
@@ -205,6 +204,7 @@ category and awareness seeders.
 - [ ] `JWT_SECRET` is at least 64 random characters
 - [ ] `CORS_ORIGINS` set to exact frontend URL (no trailing slash)
 - [ ] `COOKIE_SAME_SITE=none` and `TRUST_PROXY=true` set on Render
+- [ ] `CLOUDINARY_*` variables configured; uploads are stored in Cloudinary, not Render's ephemeral filesystem
 - [ ] SMTP credentials configured (required in production)
 - [ ] Cloudinary credentials configured
 - [ ] `RENDER_DEPLOY_HOOK_URL` added to GitHub Secrets

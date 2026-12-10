@@ -33,7 +33,24 @@ const app = express();
 app.disable('x-powered-by');
 app.set('trust proxy', env.trustProxy);
 app.use(helmet({
-  contentSecurityPolicy: env.isProduction,
+  contentSecurityPolicy: env.isProduction
+    ? {
+      directives: {
+        ...helmet.contentSecurityPolicy.getDefaultDirectives(),
+        'img-src': [
+          "'self'",
+          'data:',
+          'blob:',
+          'https://res.cloudinary.com',
+          'https://*.tile.openstreetmap.org',
+        ],
+        'connect-src': [
+          "'self'",
+          'https://nominatim.openstreetmap.org',
+        ],
+      },
+    }
+    : false,
   crossOriginEmbedderPolicy: false,
   crossOriginResourcePolicy: { policy: 'cross-origin' },
 }));

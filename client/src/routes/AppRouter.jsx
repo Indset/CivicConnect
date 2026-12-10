@@ -1,9 +1,11 @@
-import { Component } from 'react';
+import { Component, useEffect } from 'react';
 import { Link, Navigate, Route, Routes } from 'react-router-dom';
 import { AlertTriangle, ArrowRight, Home, RotateCw } from 'lucide-react';
 import App from '@/App';
 import { useAuth } from '@/contexts/AuthContext';
 import AuthModal from '@/components/auth/AuthModal';
+import { useToast } from '@/components/ui/Toast';
+import { serverWakeupEvent } from '@/services/api/client';
 
 function NotFoundPage() {
   return (
@@ -99,6 +101,16 @@ function ProtectedRoute({ children, adminOnly = false }) {
 }
 
 export default function AppRouter() {
+  const showToast = useToast();
+
+  useEffect(() => {
+    const handleServerWakeup = () => {
+      showToast('Server is waking up. This may take a moment.', 'info');
+    };
+    window.addEventListener(serverWakeupEvent, handleServerWakeup);
+    return () => window.removeEventListener(serverWakeupEvent, handleServerWakeup);
+  }, [showToast]);
+
   return (
     <AppErrorBoundary>
       <>

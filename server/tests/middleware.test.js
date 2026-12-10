@@ -3,6 +3,7 @@ import { connectTestDatabase, disconnectTestDatabase } from './helpers/db.js';
 import { requestApp } from './helpers/testApp.js';
 import User from '../src/modules/auth/models/user.model.js';
 import { signAccessToken } from '../src/modules/auth/utils/jwt.js';
+import { buildErrorResponse } from '../src/utils/errorHandler.js';
 
 describe('Middleware and error handling', () => {
   beforeAll(async () => {
@@ -51,5 +52,11 @@ describe('Middleware and error handling', () => {
   it('returns 404 for unknown routes', async () => {
     const response = await requestApp.get('/api/v1/does-not-exist');
     expect(response.status).toBe(404);
+  });
+
+  it('omits error stack traces in production responses', () => {
+    const response = buildErrorResponse(new Error('Unexpected failure'), true);
+    expect(response.message).toBe('Internal server error');
+    expect(response).not.toHaveProperty('stack');
   });
 });
