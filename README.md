@@ -99,6 +99,15 @@ Complaint photos are stored in Cloudinary using the `CLOUDINARY_*` variables bel
 
 ---
 
+### Vercel (frontend)
+
+- **Root Directory:** `client` (taaki `client/vercel.json` apply ho)
+- **`VITE_API_URL`:** `/api/v1` (Production). Isse requests same-origin rehti hain aur `vercel.json` rewrite unhe Render tak le jata hai
+- `VITE_API_URL` build-time variable hai: badalne ke baad **Redeploy karo, "Use existing build cache" off karke**
+- Render me `CORS_ORIGINS` aur `CLIENT_URL` ko Vercel ke exact URL par set rakho
+
+---
+
 ### 3. Environment Variables (Production)
 
 | Variable | Description |
@@ -203,13 +212,11 @@ category and awareness seeders.
 - [ ] MongoDB Atlas cluster created and connection string copied
 - [ ] `JWT_SECRET` is at least 64 random characters
 - [ ] `CORS_ORIGINS` set to exact frontend URL (no trailing slash)
-- [ ] `COOKIE_SAME_SITE=none` and `TRUST_PROXY=true` set on Render
+- [ ] `NODE_ENV=production`, `COOKIE_SAME_SITE=none` and `TRUST_PROXY=true` set on Render (`none` ke liye `NODE_ENV=production` zaroori hai, warna cookie `Secure` nahi hoti aur browser use reject kar deta hai)
+- [ ] Vercel: Root Directory `client` and `VITE_API_URL=/api/v1`
+- [ ] Production database seeded: `npm --prefix server run seed:categories`
 - [ ] `CLOUDINARY_*` variables configured; uploads are stored in Cloudinary, not Render's ephemeral filesystem
 - [ ] SMTP credentials configured (required in production)
 - [ ] Cloudinary credentials configured
 - [ ] `RENDER_DEPLOY_HOOK_URL` added to GitHub Secrets
 - [ ] `.env.production` is NOT committed to git
-
-
-
-Live deployment setup with vercel
